@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TeMo'b en direct — le réseau de Thionville &amp; du Val de Fensch en 3D</title>
+<meta name="description" content="Carte 3D en direct du réseau de bus TeMo'b (Thionville–Fensch) : lignes, arrêts, bus temps réel et horaires théoriques.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23191a1d'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23d8352a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="map" class="map" role="application" aria-label="Carte 3D du réseau TeMo'b"></div>
+
+<header class="masthead">
+  <div class="brand">
+    <div class="mark">TeMo<span class="apos">'</span>b</div>
+    <div class="brand-sub">Thionville · Val de Fensch</div>
+  </div>
+  <div class="livebox" id="livebox">
+    <span class="livedot" aria-hidden="true"></span>
+    <span class="live-label" id="live-state">Connexion</span>
+    <span class="clock" id="clock">--:--:--</span>
+  </div>
+  <button type="button" class="stats-toggle" id="stats-toggle" aria-label="Voir les statistiques du réseau" title="Statistiques du réseau">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-5"/></svg>
+  </button>
+</header>
+
+<aside class="panel lines-panel" aria-label="Lignes du réseau">
+  <div class="search">
+    <svg class="search-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6 14 14"/></svg>
+    <input id="stop-search" type="search" placeholder="Chercher un arrêt ou une ligne" autocomplete="off" spellcheck="false" aria-label="Chercher un arrêt ou une ligne">
+    <div class="search-results" id="search-results" hidden></div>
+  </div>
+  <div class="legend-row" aria-label="Légende des bus sur la carte">
+    <span class="lg-item">
+      <svg class="lg-bus live" viewBox="0 0 26 16" aria-hidden="true"><rect class="body" x="1.4" y="2.4" width="20.6" height="9.4" rx="2.6"/><rect class="win" x="4.2" y="5" width="12.2" height="3.4" rx="1"/><circle class="wheel" cx="6.4" cy="13.2" r="1.5"/><circle class="wheel" cx="17" cy="13.2" r="1.5"/></svg>
+      En direct
+    </span>
+    <span class="lg-item">
+      <svg class="lg-bus est" viewBox="0 0 26 16" aria-hidden="true"><rect class="body" x="1.4" y="2.4" width="20.6" height="9.4" rx="2.6"/><rect class="win" x="4.2" y="5" width="12.2" height="3.4" rx="1"/><circle class="wheel" cx="6.4" cy="13.2" r="1.5"/><circle class="wheel" cx="17" cy="13.2" r="1.5"/></svg>
+      Estimé
+    </span>
+  </div>
+  <div class="panel-head">
+    <h2>Lignes</h2>
+    <button type="button" class="lines-toggle" id="lines-toggle" aria-expanded="true" aria-controls="lines-list">Afficher</button>
+    <button type="button" class="ghost-btn" id="reset-lines">Tout le réseau</button>
+  </div>
+  <div class="lines-list" id="lines-list"></div>
+</aside>
+
+<section class="panel detail-panel" id="detail" hidden aria-live="polite">
+  <button type="button" class="close" id="detail-close" aria-label="Fermer le panneau">×</button>
+  <div id="detail-body"></div>
+</section>
+
+<footer class="statusbar">
+  <span class="status-count" id="status-count">—</span>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="status-updated" id="status-updated">Chargement du flux…</span>
+  <span class="sep attr-sep" aria-hidden="true"></span>
+  <span class="attr">Données transport.data.gouv.fr · Keolis Thionville Fensch</span>
+</footer>
+
+<button id="ui-toggle" type="button" aria-pressed="false" aria-label="Masquer l’interface" title="Masquer l’interface">
+  <svg class="icon-hide" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10Z"/><circle cx="10" cy="10" r="2.5"/><path d="M3.5 16.5 16.5 3.5"/></svg>
+  <svg class="icon-show" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10Z"/><circle cx="10" cy="10" r="2.5"/></svg>
+</button>
+
+<div id="credit">© OpenStreetMap · OpenFreeMap</div>
+
+<section id="board" class="board" hidden role="dialog" aria-modal="true" aria-labelledby="board-name">
+  <header class="board-top">
+    <div class="board-brand">TeMo<b>'</b>b <span>· départs</span></div>
+    <div class="board-lines" id="board-lines"></div>
+    <button class="board-close" id="board-close" aria-label="Fermer le panneau">×</button>
+  </header>
+  <div class="board-main">
+    <div>
+      <h1 id="board-name">Arrêt</h1>
+      <div class="board-sub" id="board-sub">—</div>
+    </div>
+    <div class="board-time" id="board-time">--:--:--</div>
+  </div>
+  <div class="board-list" id="board-list"></div>
+  <footer class="board-foot">
+    <span class="legend"><i class="dot live"></i> en direct</span>
+    <span class="legend"><i class="dot est"></i> estimé (hors temps réel)</span>
+    <button type="button" id="board-copy">Copier le lien du panneau</button>
+  </footer>
+</section>
+
+<div id="toast" class="toast"></div>
+
+<section id="stats" class="stats" hidden role="dialog" aria-modal="true" aria-labelledby="stats-title">
+  <header class="board-top">
+    <div class="board-brand">TeMo<b>'</b>b <span>· état du réseau</span></div>
+    <div class="stats-live"><span class="dot live"></span><span id="stats-updated">à --:--:--</span></div>
+    <button class="board-close" id="stats-close" aria-label="Fermer les statistiques">×</button>
+  </header>
+
+  <div class="stats-main">
+    <h1 id="stats-title">Le réseau en chiffres</h1>
+    <p class="stats-intro">Indicateurs calculés à partir du flux temps réel GTFS-RT, au prochain arrêt de chaque véhicule.</p>
+    <div class="stats-kpis" id="stats-kpis"></div>
+
+    <div class="stats-block">
+      <h2>Ponctualité des bus suivis</h2>
+      <div class="distbar" id="stats-bar"></div>
+      <div class="distlegend" id="stats-legend"></div>
+    </div>
+
+    <div class="stats-block stats-table-block">
+      <h2>Par ligne <span>triées par retard moyen</span></h2>
+      <div class="stats-table-wrap">
+        <table class="stats-table">
+          <thead>
+            <tr><th>Ligne</th><th>Bus suivis</th><th>Couverture</th><th>Retard moyen</th></tr>
+          </thead>
+          <tbody id="stats-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer class="board-foot stats-foot">
+    <span id="stats-count">—</span>
+    <span class="sep" aria-hidden="true"></span>
+    <span>Le retard est la différence entre l'horaire prévu et l'heure estimée par le réseau.</span>
+    <button type="button" id="stats-copy">Copier le lien</button>
+  </footer>
+</section>
+
+<script src="data.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

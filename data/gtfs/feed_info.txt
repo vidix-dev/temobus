@@ -1,0 +1,2 @@
+﻿feed_publisher_name,feed_start_date,feed_end_date,feed_version,feed_lang,feed_publisher_url
+TeMo’b - Thionville Moselle Nord,20261029,20270829,20261028T134147,fr,http://fluo.grandest.fr
